@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  # Development environment container
+  dev-env:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    volumes:
+      # Mount source code for hot-reloading
+      - .:/workspace
+      # Cache build artifacts (optional, for faster rebuilds)
+      - build-cache:/workspace/build
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    networks:
+      - dev-network
+
+  # Cassandra for local testing
+  cassandra-dev:
+    image: cassandra:4.1
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra-dev-data:/var/lib/cassandra
+      - ./docker/cassandra-init:/docker-entrypoint-initdb.d
+    environment:
+      - CASSANDRA_CLUSTER_NAME=dev_cluster
+      - MAX_HEAP_SIZE=512M
+      - HEAP_NEWSIZE=100M
+    networks:
+      - dev-network
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  build-cache:
+  cassandra-dev-data:
+
+networks:
+  dev-network:
