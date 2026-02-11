@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package tracing;
+
+import "span.proto";
+
+// Request to submit spans to the collector
+message SubmitSpansRequest {
+  repeated Span spans = 1;
+}
+
+// Response from span submission
+message SubmitSpansResponse {
+  uint32 accepted = 1;  // Number of spans accepted
+  uint32 rejected = 2;  // Number of spans rejected
+  string message = 3;   // Optional message (e.g., error details)
+}
+
+// Health check request
+message HealthRequest {}
+
+// Health check response
+message HealthResponse {
+  string status = 1;     // "healthy" or "unhealthy"
+  string version = 2;    // Service version
+  string uptime = 3;     // Service uptime
+}
+
+// Collector service for ingesting spans
+service CollectorService {
+  // Submit a batch of spans
+  rpc SubmitSpans(SubmitSpansRequest) returns (SubmitSpansResponse);
+
+  // Health check
+  rpc Health(HealthRequest) returns (HealthResponse);
+}

@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package tracing;
+
+import "google/protobuf/timestamp.proto";
+import "span.proto";
+
+// Request to get a trace by ID
+message GetTraceRequest {
+  bytes trace_id = 1;  // 16 bytes (128-bit)
+}
+
+// Response containing a complete trace
+message GetTraceResponse {
+  bytes trace_id = 1;
+  repeated Span spans = 2;
+  uint64 duration_us = 3;     // Total trace duration
+  repeated string services = 4;  // Services involved
+  uint32 error_count = 5;     // Number of error spans
+}
+
+// Request to search for traces
+message SearchTracesRequest {
+  string service_name = 1;
+  string operation_name = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  uint32 limit = 5;           // Max results
+  string page_token = 6;      // For pagination
+}
+
+// Search result entry
+message TraceSearchResult {
+  bytes trace_id = 1;
+  google.protobuf.Timestamp start_time = 2;
+  uint64 duration_us = 3;
+  repeated string services = 4;
+  uint32 span_count = 5;
+  uint32 error_count = 6;
+}
+
+// Response for trace search
+message SearchTracesResponse {
+  repeated TraceSearchResult traces = 1;
+  uint32 total_count = 2;
+  string next_page_token = 3;
+}
+
+// Request to get list of services
+message GetServicesRequest {}
+
+// Response with list of services
+message GetServicesResponse {
+  repeated string services = 1;
+}
+
+// Request to get operations for a service
+message GetOperationsRequest {
+  string service_name = 1;
+}
+
+// Response with list of operations
+message GetOperationsResponse {
+  repeated string operations = 1;
+}

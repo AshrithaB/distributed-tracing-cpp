@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package tracing;
+
+import "google/protobuf/timestamp.proto";
+import "common.proto";
+
+// Span kind indicates the type of span
+enum SpanKind {
+  SPAN_KIND_UNSPECIFIED = 0;
+  SPAN_KIND_INTERNAL = 1;    // Internal operation
+  SPAN_KIND_SERVER = 2;      // Server-side handling of RPC/HTTP request
+  SPAN_KIND_CLIENT = 3;      // Client-side RPC/HTTP call
+  SPAN_KIND_PRODUCER = 4;    // Message producer
+  SPAN_KIND_CONSUMER = 5;    // Message consumer
+}
+
+// Status code for span completion
+enum StatusCode {
+  STATUS_CODE_UNSET = 0;     // Default unset value
+  STATUS_CODE_OK = 1;        // Success
+  STATUS_CODE_ERROR = 2;     // Error occurred
+}
+
+// Span represents a single operation within a trace
+message Span {
+  bytes trace_id = 1;                        // 16 bytes (128-bit)
+  bytes span_id = 2;                         // 8 bytes (64-bit)
+  bytes parent_span_id = 3;                  // 8 bytes (64-bit), optional
+  string service_name = 4;                   // Service that created this span
+  string operation_name = 5;                 // Name of the operation
+  google.protobuf.Timestamp start_time = 6;  // Start time
+  uint64 duration_us = 7;                    // Duration in microseconds
+  SpanKind kind = 8;                         // Span kind
+  repeated KeyValue tags = 9;                // Tags/attributes
+  repeated LogEntry logs = 10;               // Log entries/events
+  StatusCode status = 11;                    // Status code
+}

@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package tracing;
+
+import "google/protobuf/timestamp.proto";
+
+// Key-value pair for tags/attributes
+message KeyValue {
+  string key = 1;
+  oneof value {
+    string string_value = 2;
+    int64 int_value = 3;
+    double double_value = 4;
+    bool bool_value = 5;
+  }
+}
+
+// Log entry for span events
+message LogEntry {
+  google.protobuf.Timestamp timestamp = 1;
+  string message = 2;
+  repeated KeyValue fields = 3;
+}

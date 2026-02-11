@@ -56,9 +56,11 @@ include_directories(
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-# Subdirectories (will be populated in later phases)
-# add_subdirectory(proto)
-# add_subdirectory(sdk)
+# Subdirectories
+add_subdirectory(proto)
+add_subdirectory(sdk)
+
+# Services (will be added in later phases)
 # add_subdirectory(collector)
 # add_subdirectory(query-service)
 # add_subdirectory(examples)
