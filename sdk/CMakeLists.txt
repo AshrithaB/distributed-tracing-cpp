@@ -5,6 +5,9 @@ set(SDK_SOURCES
     src/tracer/trace_id.cpp
     src/tracer/span_context.cpp
     src/tracer/propagation.cpp
+    src/tracer/span.cpp
+    src/tracer/scope_manager.cpp
+    src/tracer/tracer.cpp
 )
 
 # Create SDK library
