@@ -42,14 +42,16 @@ class Tracer {
   const TracerConfig& Config() const;
 
  private:
+  friend class Span;  // Allow Span to call ReportSpan()
+
   // Configuration
   TracerConfig config_;
 
   // Scope manager for thread-local active span tracking
   std::unique_ptr<ScopeManager> scope_manager_;
 
-  // TODO: Reporter (Phase 4)
-  // TODO: Sampler (Phase 4)
+  // Report a finished span
+  void ReportSpan(const Span& span);
 };
 
 }  // namespace tracing

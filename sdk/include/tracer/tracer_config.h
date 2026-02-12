@@ -2,9 +2,14 @@
 #define TRACER_TRACER_CONFIG_H
 
 #include <chrono>
+#include <memory>
 #include <string>
 
 namespace tracing {
+
+// Forward declarations
+class Reporter;
+class Sampler;
 
 // Configuration for the tracer
 struct TracerConfig {
@@ -28,6 +33,12 @@ struct TracerConfig {
 
   // Enable/disable tracing
   bool enabled = true;
+
+  // Reporter for sending finished spans (Phase 4)
+  std::shared_ptr<Reporter> reporter;
+
+  // Sampler for sampling decisions (Phase 4)
+  std::shared_ptr<Sampler> sampler;
 };
 
 }  // namespace tracing

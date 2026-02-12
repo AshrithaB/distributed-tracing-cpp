@@ -76,7 +76,8 @@ class Span {
   // Constructor (should only be called by Tracer)
   Span(const SpanContext& context, const std::string& operation_name,
        const std::string& service_name,
-       tracing::proto::SpanKind kind = tracing::proto::SPAN_KIND_INTERNAL);
+       tracing::proto::SpanKind kind = tracing::proto::SPAN_KIND_INTERNAL,
+       Tracer* tracer = nullptr);
 
  private:
   friend class Tracer;
@@ -105,6 +106,9 @@ class Span {
 
   // Parent span (for active span management)
   Span* parent_span_;
+
+  // Tracer that created this span (for reporting)
+  Tracer* tracer_;
 };
 
 }  // namespace tracing

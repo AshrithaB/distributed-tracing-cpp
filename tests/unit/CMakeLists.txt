@@ -39,3 +39,23 @@ target_link_libraries(tracer_test
     Threads::Threads
 )
 add_test(NAME TracerTest COMMAND tracer_test)
+
+# Test for Reporter
+add_executable(reporter_test reporter_test.cpp)
+target_link_libraries(reporter_test
+    tracer_sdk
+    GTest::GTest
+    GTest::Main
+    Threads::Threads
+)
+add_test(NAME ReporterTest COMMAND reporter_test)
+
+# Test for Sampler
+add_executable(sampler_test sampler_test.cpp)
+target_link_libraries(sampler_test
+    tracer_sdk
+    GTest::GTest
+    GTest::Main
+    Threads::Threads
+)
+add_test(NAME SamplerTest COMMAND sampler_test)

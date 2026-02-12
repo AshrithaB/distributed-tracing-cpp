@@ -1,4 +1,5 @@
 #include "tracer/span.h"
+#include "tracer/tracer.h"
 
 #include <google/protobuf/timestamp.pb.h>
 
@@ -9,12 +10,14 @@ namespace tracing {
 // Span implementation
 
 Span::Span(const SpanContext& context, const std::string& operation_name,
-           const std::string& service_name, tracing::proto::SpanKind kind)
+           const std::string& service_name, tracing::proto::SpanKind kind,
+           Tracer* tracer)
     : context_(context),
       start_time_(std::chrono::system_clock::now()),
       finished_(false),
       service_name_(service_name),
-      parent_span_(nullptr) {
+      parent_span_(nullptr),
+      tracer_(tracer) {
   proto_span_.set_operation_name(operation_name);
   proto_span_.set_service_name(service_name);
   proto_span_.set_kind(kind);
@@ -146,28 +149,33 @@ void Span::Finish() {
 }
 
 void Span::Finish(std::chrono::system_clock::time_point end_time) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
 
-  if (finished_) {
-    return;  // Already finished
+    if (finished_) {
+      return;  // Already finished
+    }
+
+    finished_ = true;
+
+    // Calculate duration
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time_);
+    proto_span_.set_duration_us(static_cast<uint64_t>(duration.count()));
+
+    // Set start time
+    auto* start_timestamp = proto_span_.mutable_start_time();
+    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(start_time_.time_since_epoch());
+    auto nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(start_time_.time_since_epoch() -
+                                                                       seconds);
+
+    start_timestamp->set_seconds(seconds.count());
+    start_timestamp->set_nanos(static_cast<int32_t>(nanos.count()));
+  }  // Release lock before reporting
+
+  // Send to reporter if available (outside the lock to avoid deadlock)
+  if (tracer_ && context_.IsSampled()) {
+    tracer_->ReportSpan(*this);
   }
-
-  finished_ = true;
-
-  // Calculate duration
-  auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time_);
-  proto_span_.set_duration_us(static_cast<uint64_t>(duration.count()));
-
-  // Set start time
-  auto* start_timestamp = proto_span_.mutable_start_time();
-  auto seconds = std::chrono::duration_cast<std::chrono::seconds>(start_time_.time_since_epoch());
-  auto nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(start_time_.time_since_epoch() -
-                                                                     seconds);
-
-  start_timestamp->set_seconds(seconds.count());
-  start_timestamp->set_nanos(static_cast<int32_t>(nanos.count()));
-
-  // TODO: Send to reporter (Phase 4)
 }
 
 const SpanContext& Span::Context() const {

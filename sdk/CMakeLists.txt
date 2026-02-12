@@ -8,6 +8,11 @@ set(SDK_SOURCES
     src/tracer/span.cpp
     src/tracer/scope_manager.cpp
     src/tracer/tracer.cpp
+    src/reporter/in_memory_reporter.cpp
+    src/reporter/async_reporter.cpp
+    src/sampler/const_sampler.cpp
+    src/sampler/probabilistic_sampler.cpp
+    src/sampler/rate_limiting_sampler.cpp
 )
 
 # Create SDK library
