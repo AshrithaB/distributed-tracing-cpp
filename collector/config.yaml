@@ -1,0 +1,31 @@
+# Collector Configuration
+
+# gRPC server
+grpc:
+  address: "0.0.0.0:14250"
+  max_threads: 10
+
+# HTTP server (metrics and health)
+http:
+  address: "0.0.0.0:9090"
+
+# Span buffer
+buffer:
+  size: 100000  # Maximum spans in buffer
+
+# Cassandra storage
+cassandra:
+  hosts: "127.0.0.1"
+  port: 9042
+  keyspace: "tracing"
+  pool_size: 4
+
+# Batch writer
+batch:
+  size: 1000             # Spans per batch
+  flush_interval_ms: 5000  # Flush every 5 seconds
+  num_writers: 4         # Number of writer threads
+
+# Service metadata
+service:
+  version: "0.1.0"

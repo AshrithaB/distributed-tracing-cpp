@@ -60,8 +60,8 @@ include_directories(
 add_subdirectory(proto)
 add_subdirectory(sdk)
 
-# Services (will be added in later phases)
-# add_subdirectory(collector)
+# Services
+add_subdirectory(collector)
 # add_subdirectory(query-service)
 # add_subdirectory(examples)
 
