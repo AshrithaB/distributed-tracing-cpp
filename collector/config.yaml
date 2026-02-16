@@ -15,7 +15,7 @@ buffer:
 
 # Cassandra storage
 cassandra:
-  hosts: "127.0.0.1"
+  hosts: "cassandra"
   port: 9042
   keyspace: "tracing"
   pool_size: 4

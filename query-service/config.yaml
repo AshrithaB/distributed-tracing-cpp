@@ -1,0 +1,24 @@
+# Query Service Configuration
+
+# HTTP server
+http:
+  address: "0.0.0.0:16686"
+  threads: 4
+
+# Cassandra configuration
+cassandra:
+  hosts: "cassandra"
+  port: 9042
+  keyspace: "tracing"
+  pool_size: 4
+  timeout_ms: 10000
+
+# Query configuration
+query:
+  default_limit: 20       # Default number of traces in search results
+  max_limit: 100          # Maximum allowed limit
+  default_lookback_hours: 1  # Default lookback period for searches
+
+# Service metadata
+service:
+  version: "0.1.0"

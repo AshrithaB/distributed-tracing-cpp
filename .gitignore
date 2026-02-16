@@ -11,7 +11,8 @@ CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
 CTestTestfile.cmake
-Makefile
+build/Makefile
+**/CMakeFiles/
 
 # IDE files
 .vscode/

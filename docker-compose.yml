@@ -1,0 +1,128 @@
+version: '3.8'
+
+services:
+  # Cassandra Database
+  cassandra:
+    image: cassandra:4.1
+    container_name: tracing-cassandra
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+      - ./collector/schema.cql:/docker-entrypoint-initdb.d/01-schema.cql:ro
+    environment:
+      - CASSANDRA_CLUSTER_NAME=tracing_cluster
+      - MAX_HEAP_SIZE=512M
+      - HEAP_NEWSIZE=100M
+    networks:
+      - tracing-network
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Build container (runs once to build binaries)
+  builder:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    volumes:
+      - .:/workspace
+      - build-cache:/workspace/build
+    working_dir: /workspace
+    command: >
+      bash -c "
+        echo 'Building C++ services...' &&
+        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release &&
+        cmake --build build -j$$(nproc) &&
+        echo 'Build complete!'
+      "
+    networks:
+      - tracing-network
+
+  # Collector Service
+  collector:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    container_name: tracing-collector
+    ports:
+      - "14250:14250"  # gRPC
+      - "9090:9090"    # HTTP metrics
+    volumes:
+      - .:/workspace
+      - build-cache:/workspace/build
+    working_dir: /workspace
+    command: >
+      bash -c "
+        echo 'Waiting for Cassandra...' &&
+        sleep 30 &&
+        echo 'Starting Collector...' &&
+        ./build/collector/collector collector/config.yaml
+      "
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    networks:
+      - tracing-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Query Service
+  query-service:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    container_name: tracing-query-service
+    ports:
+      - "16686:16686"  # HTTP API
+    volumes:
+      - .:/workspace
+      - build-cache:/workspace/build
+    working_dir: /workspace
+    command: >
+      bash -c "
+        echo 'Waiting for Cassandra...' &&
+        sleep 30 &&
+        echo 'Starting Query Service...' &&
+        ./build/query-service/query-service
+      "
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    networks:
+      - tracing-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:16686/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Development environment (for interactive use)
+  dev-env:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    profiles: ["dev"]  # Only starts with --profile dev
+    volumes:
+      - .:/workspace
+      - build-cache:/workspace/build
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    networks:
+      - tracing-network
+
+volumes:
+  cassandra-data:
+  build-cache:
+
+networks:
+  tracing-network:
+    driver: bridge
