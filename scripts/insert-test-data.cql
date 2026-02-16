@@ -11,6 +11,7 @@ TRUNCATE service_operations;
 -- Trace ID: 11111111222222223333333344444444
 
 -- Root span: frontend HTTP request
+-- Using current timestamp (will be ~now when inserted)
 INSERT INTO spans (trace_id, span_id, parent_span_id, service_name, operation_name, start_time, duration_us, kind, status)
 VALUES (
   0x11111111222222223333333344444444,  -- trace_id
@@ -18,7 +19,7 @@ VALUES (
   null,                                 -- no parent (root)
   'frontend',
   'GET /users',
-  1708000000000,                        -- 2024-02-15 12:00:00 UTC
+  toUnixTimestamp(now()),               -- Current time in milliseconds
   250000,                               -- 250ms
   2,                                    -- SERVER
   1                                     -- OK
@@ -32,7 +33,7 @@ VALUES (
   0x1111111111111111,                   -- parent: frontend span
   'frontend',
   'http.get api/users',
-  1708000000050,                        -- 50ms after start
+  toUnixTimestamp(now()) + 50,          -- 50ms after start
   180000,                               -- 180ms
   3,                                    -- CLIENT
   1                                     -- OK
@@ -46,7 +47,7 @@ VALUES (
   0x2222222222222222,                   -- parent: frontend client call
   'api',
   'GET /users',
-  1708000000055,
+  toUnixTimestamp(now()) + 55,
   170000,                               -- 170ms
   2,                                    -- SERVER
   1                                     -- OK
@@ -60,7 +61,7 @@ VALUES (
   0x3333333333333333,                   -- parent: api span
   'database',
   'SELECT * FROM users',
-  1708000000080,
+  toUnixTimestamp(now()) + 80,
   120000,                               -- 120ms
   2,                                    -- SERVER
   1                                     -- OK
@@ -77,7 +78,7 @@ VALUES (
   null,
   'frontend',
   'POST /orders',
-  1708000010000,                        -- 10 seconds later
+  toUnixTimestamp(now()) + 10000,                        -- 10 seconds later
   50000,                                -- 50ms (fast failure)
   2,                                    -- SERVER
   2                                     -- ERROR
@@ -91,7 +92,7 @@ VALUES (
   0x5555555555555555,
   'api',
   'POST /orders',
-  1708000010010,
+  toUnixTimestamp(now()) + 10010,
   35000,
   2,                                    -- SERVER
   2                                     -- ERROR
@@ -107,7 +108,7 @@ VALUES (
   null,
   'payment-service',
   'process_payment',
-  1708000020000,
+  toUnixTimestamp(now()) + 20000,
   500000,                               -- 500ms
   1,                                    -- INTERNAL
   1                                     -- OK
@@ -124,7 +125,7 @@ VALUES (
   null,
   'api-gateway',
   'POST /checkout',
-  1708000030000,
+  toUnixTimestamp(now()) + 30000,
   800000,                               -- 800ms
   2,                                    -- SERVER
   1                                     -- OK
@@ -138,7 +139,7 @@ VALUES (
   0xaaaaaaaaaaaaaaaa,
   'order-service',
   'create_order',
-  1708000030050,
+  toUnixTimestamp(now()) + 30050,
   600000,
   2,                                    -- SERVER
   1                                     -- OK
@@ -152,7 +153,7 @@ VALUES (
   0xbbbbbbbbbbbbbbbb,
   'inventory-service',
   'check_availability',
-  1708000030100,
+  toUnixTimestamp(now()) + 30100,
   200000,
   2,                                    -- SERVER
   1                                     -- OK
@@ -166,7 +167,7 @@ VALUES (
   0xbbbbbbbbbbbbbbbb,
   'payment-service',
   'charge_card',
-  1708000030320,
+  toUnixTimestamp(now()) + 30320,
   300000,
   2,                                    -- SERVER
   1                                     -- OK
