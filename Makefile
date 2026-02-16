@@ -16,12 +16,17 @@ help: ## Show this help message
 # Development Workflow
 # ==============================================================================
 
-up: ## Start all services (Cassandra, Collector, Query Service)
+up: ## Start all services (Cassandra, Collector, Query Service, Web UI)
 	@echo "$(GREEN)Starting all services...$(NC)"
 	docker-compose up -d
 	@echo "$(YELLOW)Waiting for services to be ready (60s)...$(NC)"
 	@sleep 60
 	@echo "$(GREEN)Services started!$(NC)"
+	@echo ""
+	@echo "$(GREEN)🚀 Web UI available at: http://localhost:3000$(NC)"
+	@echo "$(YELLOW)📊 Query API available at: http://localhost:16686$(NC)"
+	@echo "$(YELLOW)📈 Collector metrics at: http://localhost:9090/metrics$(NC)"
+	@echo ""
 	@$(MAKE) status
 
 down: ## Stop all services
@@ -38,6 +43,10 @@ fresh: down clean build ## Stop services, clean data, build, and start fresh
 	@$(MAKE) verify-schema
 	@$(MAKE) test-data
 	@echo "$(GREEN)Fresh deployment complete with test data!$(NC)"
+	@echo ""
+	@echo "$(GREEN)🚀 Web UI available at: http://localhost:3000$(NC)"
+	@echo "$(YELLOW)Try exploring the traces in the Web UI!$(NC)"
+	@echo ""
 	@$(MAKE) status
 
 restart: ## Restart all services
@@ -45,6 +54,10 @@ restart: ## Restart all services
 	docker-compose restart
 	@sleep 10
 	@$(MAKE) status
+
+open: ## Open Web UI in browser
+	@echo "$(GREEN)Opening Web UI in browser...$(NC)"
+	@open http://localhost:3000 2>/dev/null || xdg-open http://localhost:3000 2>/dev/null || echo "$(YELLOW)Please open http://localhost:3000 in your browser$(NC)"
 
 # ==============================================================================
 # Building
@@ -66,7 +79,10 @@ test-data: ## Insert sample test data into Cassandra
 	@docker-compose exec -T cassandra cqlsh < scripts/insert-test-data.cql
 	@echo "$(GREEN)Test data inserted!$(NC)"
 	@echo ""
-	@echo "$(YELLOW)Try these commands:$(NC)"
+	@echo "$(YELLOW)View traces in the Web UI:$(NC)"
+	@echo "  🚀 http://localhost:3000"
+	@echo ""
+	@echo "$(YELLOW)Or try the API directly:$(NC)"
 	@echo "  curl http://localhost:16686/api/services"
 	@echo "  curl http://localhost:16686/api/traces?service=frontend"
 
@@ -91,6 +107,7 @@ status: ## Show status of all services
 	@echo "$(GREEN)Health Checks:$(NC)"
 	@-curl -s http://localhost:9090/health 2>/dev/null | jq '.' && echo "  ✓ Collector: http://localhost:9090" || echo "  $(RED)✗ Collector not responding$(NC)"
 	@-curl -s http://localhost:16686/health 2>/dev/null | jq '.' && echo "  ✓ Query Service: http://localhost:16686" || echo "  $(RED)✗ Query Service not responding$(NC)"
+	@-curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 2>/dev/null | grep -q "200" && echo "  ✓ Web UI: http://localhost:3000" || echo "  $(RED)✗ Web UI not responding$(NC)"
 	@-docker-compose exec -T cassandra cqlsh -e "SELECT now() FROM system.local;" > /dev/null 2>&1 && echo "  ✓ Cassandra: localhost:9042" || echo "  $(RED)✗ Cassandra not responding$(NC)"
 
 health: ## Check health of all services
@@ -118,6 +135,9 @@ logs-query: ## Show query service logs
 
 logs-cassandra: ## Show Cassandra logs
 	docker-compose logs -f cassandra
+
+logs-ui: ## Show Web UI logs
+	docker-compose logs -f web-ui
 
 # ==============================================================================
 # Cassandra Operations

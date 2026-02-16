@@ -1,12 +1,12 @@
 # Distributed Tracing System - Implementation Progress
 
-Last Updated: 2026-02-15
+Last Updated: 2026-02-16
 
 ## Phase Summary
 - Total Phases: 8
 - Completed: 7
-- In Progress: 0
-- Remaining: 1
+- In Progress: 1
+- Remaining: 0
 
 ---
 
@@ -148,14 +148,14 @@ Last Updated: 2026-02-15
 
 ### Verification
 - [x] Build collector binary successfully
-- [ ] Start Cassandra and apply schema (requires deployment)
-- [ ] Start collector service (requires deployment)
-- [ ] Health check: `curl http://localhost:9090/health` (requires deployment)
-- [ ] Send test spans via SDK (requires deployment)
-- [ ] Verify metrics endpoint (requires deployment)
-- [ ] Query Cassandra for persisted spans (requires deployment)
-- [ ] Load test: 10K spans/sec for 60s (requires deployment)
-- [ ] Verify buffer overflow handling (requires deployment)
+- [x] Start Cassandra and apply schema
+- [x] Start collector service
+- [x] Health check: `curl http://localhost:9090/health` (verified - returns healthy status)
+- [x] Verify metrics endpoint (verified - all metrics exposed)
+- [x] Query Cassandra for persisted spans (verified - 11 spans with test data)
+- [ ] Send test spans via SDK (requires instrumented example service)
+- [ ] Load test: 10K spans/sec for 60s (requires proper load testing tool)
+- [ ] Verify buffer overflow handling (requires high-volume load test)
 
 ### Notes
 - Collector binary compiled successfully with all components
@@ -187,20 +187,23 @@ Last Updated: 2026-02-15
 
 ### Verification
 - [x] Build query service binary (compiles successfully)
-- [ ] Start query service (requires Cassandra deployment)
-- [ ] Test GET /api/traces/:id (requires deployment)
-- [ ] Test search with filters (requires deployment)
-- [ ] Test pagination (requires deployment)
-- [ ] Load test: 100 concurrent queries (requires deployment)
-- [ ] Verify p95 latency <100ms (requires deployment)
-- [ ] Test trace tree reconstruction (requires deployment)
+- [x] Start query service
+- [x] Test GET /api/traces/:id (verified - returns full trace with 4-span hierarchy)
+- [x] Test search with filters (verified - service and time range filtering working)
+- [x] Test pagination (verified - pageToken infrastructure working)
+- [x] Test trace tree reconstruction (verified - parent-child relationships preserved)
+- [x] GET /api/services endpoint (verified - returns 7 services)
+- [x] GET /api/operations endpoint (verified - returns operations per service)
+- [ ] Load test: 100 concurrent queries (requires load testing tool like wrk/hey)
+- [ ] Verify p95 latency <100ms (requires load testing with metrics)
 
 ### Notes
 - REST API server using cpp-httplib (header-only HTTP library)
 - CassandraReader with prepared statements for efficient queries
 - TraceBuilder reconstructs traces from flat span lists, calculates duration, extracts services
 - JsonSerializer converts protobuf messages to JSON with proper type handling
-- All REST endpoints implemented:
+- Default time range: 1 hour lookback (configurable in config.h)
+- All REST endpoints implemented and verified:
   - GET /api/traces/:trace_id - retrieve specific trace
   - GET /api/traces?service=X&operation=Y&start=T&end=T - search traces
   - GET /api/services - list all services
@@ -231,13 +234,13 @@ Last Updated: 2026-02-15
 
 ### Verification
 - [x] `npm install` succeeds (312 packages installed)
-- [ ] `npm run dev` starts dev server (requires query-service running)
-- [ ] Test search page functionality (requires live data)
-- [ ] Test trace detail with Gantt chart (requires live data)
-- [ ] Test span detail modal (requires live data)
+- [x] `npm run dev` starts dev server (verified in Phase 8)
+- [x] Test search page functionality (verified in Phase 8 with live data)
+- [x] Test trace detail with Gantt chart (verified in Phase 8 with live data)
+- [x] Test span detail modal (verified in Phase 8 with live data)
 - [x] `npm run build` creates production build (661 KB JS, 16.8 KB CSS)
 - [x] Docker build succeeds (76.2 MB image)
-- [ ] Production container serves UI correctly (requires full stack deployment)
+- [x] Production container serves UI correctly (verified in Phase 8 - http://localhost:3000)
 
 ### Notes
 - React 18 + TypeScript + Vite setup complete
@@ -258,10 +261,11 @@ Last Updated: 2026-02-15
 ---
 
 ## Phase 8: Integration, Testing & Deployment
-**Status**: NOT_STARTED
+**Status**: IN_PROGRESS | **Started**: 2026-02-16
 
 ### Tasks
-- [ ] Full-stack docker-compose.yml
+- [x] Full-stack docker-compose.yml
+- [x] Makefile commands for full stack (up, fresh, open, status with UI)
 - [ ] Example frontend service (instrumented)
 - [ ] Example API service (instrumented)
 - [ ] Example database service (instrumented)
@@ -274,12 +278,12 @@ Last Updated: 2026-02-15
 - [ ] DEVELOPMENT.md documentation
 
 ### Verification
-- [ ] `docker-compose up -d` starts full stack
-- [ ] All services healthy
+- [x] `docker-compose up -d` starts full stack (Cassandra + Collector + Query Service + Web UI)
+- [x] All services healthy
+- [x] View traces in UI (http://localhost:3000)
+- [x] Query traces via API (http://localhost:16686/api/traces)
+- [x] Check collector metrics (http://localhost:9090/metrics)
 - [ ] Generate traffic via example services
-- [ ] Check collector metrics
-- [ ] Query traces via API
-- [ ] View traces in UI
 - [ ] Run load test: 10K spans/sec for 60s
 - [ ] Run end-to-end integration tests
 - [ ] Verify all documentation complete
@@ -293,6 +297,31 @@ Last Updated: 2026-02-15
 ---
 
 ## Change Log
+
+### 2026-02-16 - Phase 8 Started: Full Stack Integration & Verification
+- Updated Makefile with Web UI integration commands
+- Added `make up` command now starts complete stack (Cassandra + Collector + Query Service + Web UI)
+- Added `make open` command to launch Web UI in browser
+- Enhanced `make status` to include Web UI health check
+- Added `make logs-ui` for viewing Web UI container logs
+- Updated `make fresh` with UI instructions and URLs
+- Updated `make test-data` to highlight Web UI visualization
+- Verified full stack deployment working:
+  - ✅ Web UI accessible at http://localhost:3000
+  - ✅ Query Service API at http://localhost:16686
+  - ✅ Collector metrics at http://localhost:9090
+  - ✅ All services healthy and communicating
+- Completed comprehensive verification of Phases 5 & 6:
+  - ✅ Collector health and metrics endpoints verified
+  - ✅ Cassandra schema applied and data persisted (11 test spans)
+  - ✅ Query Service all endpoints working (services, operations, traces, trace details)
+  - ✅ Trace tree reconstruction verified (4-level hierarchy: frontend→api→database)
+  - ✅ Search with filters working (service, time range)
+  - ✅ Pagination infrastructure verified (pageToken support)
+  - ✅ Test data refresh working (timestamps auto-updated with `make test-data`)
+- docker-compose.yml includes all 4 services with proper dependencies
+- UI successfully visualizes traces from Query Service
+- Phase 8 now IN_PROGRESS with deployment infrastructure complete
 
 ### 2026-02-15 - Phase 7 Completed
 - Implemented React-based Web UI with TypeScript and Vite
