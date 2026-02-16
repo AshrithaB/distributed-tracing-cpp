@@ -38,6 +38,9 @@ set(CASSANDRA_INCLUDE_DIRS ${CASSANDRA_INCLUDE_DIR})
 # Find Boost
 find_package(Boost REQUIRED COMPONENTS system)
 
+# Find nlohmann-json (header-only)
+find_package(nlohmann_json 3.2.0 REQUIRED)
+
 # Google Test for testing
 if(BUILD_TESTS)
     find_package(GTest REQUIRED)
@@ -62,7 +65,7 @@ add_subdirectory(sdk)
 
 # Services
 add_subdirectory(collector)
-# add_subdirectory(query-service)
+add_subdirectory(query-service)
 # add_subdirectory(examples)
 
 if(BUILD_TESTS)
