@@ -48,7 +48,7 @@ This system enables observability and debugging of microservices at scale by cap
 - **Language**: C++17
 - **Communication**: gRPC, Protocol Buffers
 - **Storage**: Apache Cassandra
-- **Frontend**: React, TypeScript, D3.js
+- **Frontend**: React, TypeScript, Recharts, Tailwind CSS
 - **Containerization**: Docker, Docker Compose
 
 ## Quick Start

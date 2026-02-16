@@ -104,6 +104,20 @@ services:
       timeout: 5s
       retries: 5
 
+  # Web UI
+  web-ui:
+    build:
+      context: ./web-ui
+      dockerfile: Dockerfile
+    container_name: tracing-web-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      - query-service
+    networks:
+      - tracing-network
+    restart: unless-stopped
+
   # Development environment (for interactive use)
   dev-env:
     build:
