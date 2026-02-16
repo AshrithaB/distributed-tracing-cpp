@@ -2,10 +2,10 @@
 
 This directory contains CQL scripts that are automatically executed when the Cassandra container starts.
 
+## Files
+
+- `01-schema.cql` - Main database schema (keyspace, tables, indexes)
+
 ## Usage
 
-Place `.cql` files in this directory. They will be executed in alphabetical order when the container initializes.
-
-## Schema
-
-The main schema file (`schema.cql`) will be added in Phase 5 (Collector Service).
+CQL files in this directory are executed in alphabetical order during Cassandra container initialization. This ensures the schema is ready before services start.
