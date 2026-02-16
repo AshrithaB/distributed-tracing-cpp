@@ -27,9 +27,10 @@ up: ## Start all services (Cassandra, Collector, Query Service)
 down: ## Stop all services
 	@echo "$(YELLOW)Stopping all services...$(NC)"
 	docker-compose down
+	@docker-compose -f docker-compose.dev.yml down 2>/dev/null || true
 	@echo "$(GREEN)Services stopped$(NC)"
 
-fresh: down clean ## Stop services, clean data, and start fresh
+fresh: down clean build ## Stop services, clean data, build, and start fresh
 	@echo "$(GREEN)Starting fresh deployment...$(NC)"
 	docker-compose up -d
 	@echo "$(YELLOW)Waiting for services to be ready (60s)...$(NC)"

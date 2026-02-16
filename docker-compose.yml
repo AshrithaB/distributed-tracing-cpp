@@ -90,7 +90,7 @@ services:
         echo 'Waiting for Cassandra...' &&
         sleep 30 &&
         echo 'Starting Query Service...' &&
-        ./build/query-service/query-service
+        ./build/query-service/query-service query-service/config.yaml
       "
     depends_on:
       cassandra:

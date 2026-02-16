@@ -13,7 +13,7 @@ struct QueryServiceConfig {
     int http_threads = 4;
 
     // Cassandra configuration
-    std::string cassandra_hosts = "127.0.0.1";
+    std::string cassandra_hosts = "cassandra";  // Docker service name
     std::string cassandra_keyspace = "tracing";
     int cassandra_port = 9042;
     int cassandra_pool_size = 4;
