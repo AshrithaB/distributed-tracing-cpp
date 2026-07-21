@@ -2,15 +2,11 @@
 
 High-performance distributed tracing system for microservices in C++ (similar to Jaeger/Zipkin).
 
-## Overview
-
-This system enables observability and debugging of microservices at scale by capturing, storing, and visualizing distributed traces. It provides:
-
-- **High throughput**: 10K spans/sec per collector instance
-- **Low latency**: <100ms query latency (p95)
+- **High throughput**: 10K spans/sec per collector instance (target)
+- **Low latency**: <100ms query latency p95 (target)
 - **Data retention**: 7-day TTL with Cassandra
-- **Complete instrumentation**: C++ SDK for service instrumentation
-- **Visual analysis**: React-based web UI with timeline visualization
+- **C++ SDK** for service instrumentation
+- **React web UI** with timeline visualization + live metrics dashboard
 
 ## Architecture
 
@@ -18,164 +14,118 @@ This system enables observability and debugging of microservices at scale by cap
 ┌─────────────┐
 │   Service   │──┐
 │   (SDK)     │  │
-└─────────────┘  │
-                 │ gRPC
-┌─────────────┐  │    ┌──────────────┐      ┌────────────┐
-│   Service   │──┼───▶│  Collector   │─────▶│ Cassandra  │
-│   (SDK)     │  │    │   (gRPC)     │      │  Cluster   │
-└─────────────┘  │    └──────────────┘      └────────────┘
-                 │                                 │
-┌─────────────┐  │                                 │
-│   Service   │──┘                                 │
-│   (SDK)     │                                    │
-└─────────────┘                                    │
-                                                   │
-                 ┌──────────────┐                 │
-                 │    Query     │◀────────────────┘
-                 │   Service    │
-                 │  (REST API)  │
-                 └──────────────┘
-                        │
-                        ▼
-                 ┌──────────────┐
-                 │   Web UI     │
-                 │  (React)     │
-                 └──────────────┘
+└─────────────┘  │ gRPC
+                 │    ┌──────────────┐      ┌────────────┐
+┌─────────────┐  │    │  Collector   │─────▶│ Cassandra  │
+│   Service   │──┼───▶│   (gRPC)     │      │  Cluster   │
+│   (SDK)     │  │    └──────┬───────┘      └─────┬──────┘
+└─────────────┘  │           │ /metrics           │
+                 │           ▼                    │
+┌─────────────┐  │    ┌──────────────┐     ┌──────────────┐
+│   Service   │──┘    │   Metrics    │     │    Query     │
+│   (SDK)     │       │  Dashboard   │◀────│   Service    │
+└─────────────┘       │   (:8088)    │ /metrics (REST API)│
+                      └──────────────┘     └──────┬───────┘
+                                                  │
+                                           ┌──────▼───────┐
+                                           │   Web UI     │
+                                           │React (:3000) │
+                                           └──────────────┘
 ```
 
-## Tech Stack
-
-- **Language**: C++17
-- **Communication**: gRPC, Protocol Buffers
-- **Storage**: Apache Cassandra
-- **Frontend**: React, TypeScript, Recharts, Tailwind CSS
-- **Containerization**: Docker, Docker Compose
+**Tech stack**: C++17 · gRPC + Protocol Buffers · Apache Cassandra · React/TypeScript · Docker Compose
 
 ## Quick Start
 
-**Prerequisites**: Docker and Docker Compose only (no C++ toolchain needed!)
+See [QUICKSTART.md](QUICKSTART.md) — start/stop in a handful of `make` commands. No local C++ toolchain needed; everything builds inside Docker.
+
+## Service Endpoints
+
+| Service | Endpoint | Notes |
+|---------|----------|-------|
+| Web UI | http://localhost:3000 | Trace search + Gantt timeline |
+| Metrics dashboard | http://localhost:8088 | `make dashboard` to start |
+| Query Service | http://localhost:16686/api/... | REST API, `/health`, `/metrics` |
+| Collector | localhost:14250 | gRPC span ingest |
+| Collector HTTP | http://localhost:9091 | `/health`, `/metrics` — host port remapped from 9090 via docker-compose.override.yml (9090 often taken by a local Prometheus) |
+| Cassandra | localhost:9042 | `make cqlsh` for CQL shell |
+
+## Common Commands
 
 ```bash
-# Start full stack (when implemented)
-docker-compose up -d
+make help           # all targets
 
-# Wait for services to be healthy
-docker-compose ps
+# Build & run
+make build          # compile C++ services (in container)
+make up / make down # start / stop the stack
+make fresh          # clean + rebuild + start
+make status         # container status
+make health         # hit all health endpoints
 
-# Generate sample traffic (when implemented)
-curl http://localhost:8081/users
+# Data & traffic
+make test-data      # insert sample traces
+make span-load      # continuous gRPC span traffic (docker rm -f span-loadgen to stop)
+make query-load     # continuous REST API traffic
+make generate-load  # one-shot: 100 random traces straight into Cassandra
 
-# View traces in web UI
-open http://localhost:3000
+# Observability
+make dashboard      # metrics dashboard on :8088
+make metrics        # dump raw Prometheus metrics
+make logs           # all logs (logs-collector, logs-query, logs-cassandra, logs-ui)
+
+# Development
+make test           # run unit tests (50 tests)
+make shell          # interactive dev container
+make cqlsh          # Cassandra CQL shell
 ```
 
-## Development (Docker-Based - No Local Installation Needed!)
+### Dev workflow
 
-**All development happens inside Docker containers.** Source code is mounted as volumes for hot-reloading.
-
-### Build Development Environment
+Source is volume-mounted into containers — edit on host, rebuild inside:
 
 ```bash
-# Build the development container (includes all C++ tools and dependencies)
-docker-compose -f docker-compose.dev.yml build dev-env
-```
-
-### Interactive Development
-
-```bash
-# Enter development shell
 docker-compose -f docker-compose.dev.yml run --rm dev-env bash
-
-# Inside the container, you have access to:
-# - Full C++ toolchain (g++, cmake, make)
-# - All dependencies (gRPC, Protobuf, Cassandra driver, Boost)
-# - Source code at /workspace (mounted from host)
-
-# Configure CMake
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug
-
-# Build
 cmake --build build -j$(nproc)
-
-# Run tests
 cd build && ctest -V --output-on-failure
 ```
 
-### Using Helper Scripts
+Or use the helpers: `./docker/build.sh`, `./docker/test.sh`.
+
+## API Examples
 
 ```bash
-# Build C++ code (runs inside container)
-./docker/build.sh
-
-# Run tests (runs inside container)
-./docker/test.sh
+curl http://localhost:16686/api/services
+curl 'http://localhost:16686/api/traces?service=frontend'
+curl http://localhost:16686/api/traces/<32-hex-trace-id>
+curl 'http://localhost:16686/api/operations?service=frontend'
 ```
 
-### Hot-Reloading Workflow
+## Troubleshooting
 
-1. **Edit source files** on your host machine using your favorite editor
-2. **Changes are immediately visible** inside the container (via volume mount)
-3. **Re-run build** inside the container: `./docker/build.sh`
-4. **No need to restart** the container or rebuild the image
-
-### Local Cassandra for Testing
-
-```bash
-# Start Cassandra in development mode
-docker-compose -f docker-compose.dev.yml up -d cassandra-dev
-
-# Check Cassandra health
-docker-compose -f docker-compose.dev.yml exec cassandra-dev cqlsh -e "describe keyspaces"
-```
+- **Services unhealthy after first boot**: Cassandra schema isn't auto-applied (stock image ignores `/docker-entrypoint-initdb.d`). Run `make verify-schema`, then `docker-compose restart collector query-service`.
+- **Collector fails to start, "port is already allocated"**: host 9090 conflict — docker-compose.override.yml remaps to 9091; make sure the override file is present.
+- **Collector can't reach Cassandra**: YAML config parsing is stubbed; the collector uses `CASSANDRA_HOSTS` / `CASSANDRA_PORT` env vars (set in the override file) instead.
+- **Build failures**: `make rebuild`, or check `docker-compose logs builder`.
 
 ## Project Structure
 
 ```
-distributed-tracing-cpp/
-├── proto/              # Protocol Buffer definitions
-├── sdk/                # Instrumentation SDK
-│   ├── include/        # Public headers
-│   └── src/            # Implementation
-├── collector/          # Collector service (gRPC ingest)
-├── query-service/      # Query service (REST API)
-├── web-ui/             # React frontend
-├── examples/           # Example instrumented services
-├── tests/              # Tests
-│   ├── unit/           # Unit tests
-│   └── integration/    # Integration tests
-├── docker/             # Docker configurations
-├── cmake/              # CMake modules
-└── docs/               # Documentation
+proto/           Protocol Buffer definitions
+sdk/             Instrumentation SDK (tracer, reporter, sampler)
+collector/       gRPC ingest service + Cassandra schema
+query-service/   REST API
+web-ui/          React frontend
+dashboard/       Metrics dashboard (single page + proxy server)
+scripts/         Test data + load generators
+tests/           Unit + integration tests
+docker/          Dockerfiles + build helpers
 ```
 
-## Implementation Progress
+## Progress
 
-See [PROGRESS.md](PROGRESS.md) for detailed implementation status and phase tracking.
-
-## Performance Targets
-
-- **Throughput**: 10,000 spans/second per collector instance
-- **Query Latency**: <100ms (p95) for trace retrieval
-- **Retention**: 7 days with automatic TTL
-- **High Availability**: 3-node Cassandra cluster
-
-## Documentation
-
-- [Architecture](docs/ARCHITECTURE.md) - System design and components
-- [API Documentation](query-service/API.md) - REST API reference
-- [Deployment](docs/DEPLOYMENT.md) - Production deployment guide
-- [Development](docs/DEVELOPMENT.md) - Development workflow and best practices
+See [PROGRESS.md](PROGRESS.md). 7 of 8 phases complete; remaining: example instrumented services, integration tests, load testing, docs.
 
 ## License
 
-MIT License
-
-## Contributing
-
-Contributions welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## Support
-
-For issues and questions:
-- GitHub Issues: [Create an issue](https://github.com/your-org/distributed-tracing-cpp/issues)
-- Documentation: [docs/](docs/)
+MIT
