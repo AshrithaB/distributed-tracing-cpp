@@ -1,4 +1,4 @@
-.PHONY: help up down fresh build test-data logs status clean health metrics
+.PHONY: help up down fresh build test-data logs status clean health metrics dashboard span-load query-load
 
 # Colors for output
 GREEN  := \033[0;32m
@@ -25,7 +25,7 @@ up: ## Start all services (Cassandra, Collector, Query Service, Web UI)
 	@echo ""
 	@echo "$(GREEN)🚀 Web UI available at: http://localhost:3000$(NC)"
 	@echo "$(YELLOW)📊 Query API available at: http://localhost:16686$(NC)"
-	@echo "$(YELLOW)📈 Collector metrics at: http://localhost:9090/metrics$(NC)"
+	@echo "$(YELLOW)📈 Collector metrics at: http://localhost:9091/metrics$(NC)"
 	@echo ""
 	@$(MAKE) status
 
@@ -90,6 +90,23 @@ generate-load: ## Generate load test traffic (requires running services)
 	@echo "$(YELLOW)Generating load test traffic...$(NC)"
 	@bash scripts/generate-load.sh
 
+dashboard: ## Serve the metrics dashboard at http://localhost:8088
+	@echo "$(GREEN)Starting metrics dashboard on http://localhost:8088$(NC)"
+	@python3 dashboard/serve.py 8088
+
+span-load: ## Continuously send random spans to the collector via gRPC
+	@docker rm -f span-loadgen 2>/dev/null || true
+	@docker run -d --name span-loadgen \
+		--network distributed-tracing-cpp_tracing-network \
+		--entrypoint sh \
+		-v "$(PWD)/proto:/proto:ro" \
+		-v "$(PWD)/scripts/span-load.sh:/span-load.sh:ro" \
+		fullstorydev/grpcurl:latest-alpine /span-load.sh
+	@echo "$(GREEN)Span load generator running (docker rm -f span-loadgen to stop)$(NC)"
+
+query-load: ## Continuously hit the query-service REST API
+	@bash scripts/query-load.sh
+
 verify-schema: ## Verify Cassandra schema is applied
 	@echo "$(GREEN)Verifying Cassandra schema...$(NC)"
 	@docker-compose exec -T cassandra cqlsh -e "USE tracing; DESCRIBE TABLES;" || \
@@ -105,21 +122,21 @@ status: ## Show status of all services
 	@docker-compose ps
 	@echo ""
 	@echo "$(GREEN)Health Checks:$(NC)"
-	@-curl -s http://localhost:9090/health 2>/dev/null | jq '.' && echo "  ✓ Collector: http://localhost:9090" || echo "  $(RED)✗ Collector not responding$(NC)"
+	@-curl -s http://localhost:9091/health 2>/dev/null | jq '.' && echo "  ✓ Collector: http://localhost:9091" || echo "  $(RED)✗ Collector not responding$(NC)"
 	@-curl -s http://localhost:16686/health 2>/dev/null | jq '.' && echo "  ✓ Query Service: http://localhost:16686" || echo "  $(RED)✗ Query Service not responding$(NC)"
 	@-curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 2>/dev/null | grep -q "200" && echo "  ✓ Web UI: http://localhost:3000" || echo "  $(RED)✗ Web UI not responding$(NC)"
 	@-docker-compose exec -T cassandra cqlsh -e "SELECT now() FROM system.local;" > /dev/null 2>&1 && echo "  ✓ Cassandra: localhost:9042" || echo "  $(RED)✗ Cassandra not responding$(NC)"
 
 health: ## Check health of all services
 	@echo "$(GREEN)Collector Health:$(NC)"
-	@curl -s http://localhost:9090/health | jq '.'
+	@curl -s http://localhost:9091/health | jq '.'
 	@echo ""
 	@echo "$(GREEN)Query Service Health:$(NC)"
 	@curl -s http://localhost:16686/health | jq '.'
 
 metrics: ## Show Prometheus metrics from services
 	@echo "$(GREEN)Collector Metrics:$(NC)"
-	@curl -s http://localhost:9090/metrics | grep -E "^(collector_|# )" | head -20
+	@curl -s http://localhost:9091/metrics | grep -E "^(collector_|# )" | head -20
 	@echo ""
 	@echo "$(GREEN)Query Service Metrics:$(NC)"
 	@curl -s http://localhost:16686/metrics | grep -E "^(query_service_|# )" | head -20

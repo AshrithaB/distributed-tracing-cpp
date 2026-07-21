@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracing Metrics</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --series-4: #eda100;
+    --status-good: #0ca30c;
+    --status-critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    padding: 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  header h1 { font-size: 20px; font-weight: 600; margin-right: auto; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+  }
+  .pill .dot { font-size: 10px; line-height: 1; }
+  .pill.good .dot { color: var(--status-good); }
+  .pill.bad .dot { color: var(--status-critical); }
+  .pill .uptime { color: var(--text-muted); }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .tile {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .tile .value { font-size: 26px; font-weight: 600; }
+
+  .charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    min-width: 0;
+  }
+  .card.stale .chart-body { opacity: 0.45; }
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .card-head h2 { font-size: 14px; font-weight: 600; margin-right: auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend .key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .legend .swatch { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+  .toggle {
+    font: inherit;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  .toggle:hover { background: var(--page); }
+
+  .chart-body { position: relative; }
+  .chart-body svg { display: block; width: 100%; }
+  .chart-body svg:focus { outline: 1px solid var(--baseline); outline-offset: 2px; }
+
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    padding: 8px 10px;
+    font-size: 12px;
+    display: none;
+    z-index: 5;
+    white-space: nowrap;
+  }
+  .tooltip .tt-time { color: var(--text-muted); margin-bottom: 4px; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .tooltip .tt-key { width: 12px; height: 2px; border-radius: 1px; }
+  .tooltip .tt-val { font-weight: 600; color: var(--text-primary); }
+  .tooltip .tt-name { color: var(--text-secondary); }
+
+  .data-table { display: none; max-height: 260px; overflow: auto; }
+  .data-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th, .data-table td {
+    text-align: right;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--grid);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+  }
+  .data-table th { color: var(--text-muted); font-weight: 500; position: sticky; top: 0; background: var(--surface-1); }
+  .data-table th:first-child, .data-table td:first-child { text-align: left; }
+  .card.show-table .chart-body { display: none; }
+  .card.show-table .data-table { display: block; }
+
+  .note { margin-top: 16px; font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Distributed Tracing — Metrics</h1>
+  <span class="pill" id="pill-collector"><span class="dot">●</span><span class="name">Collector</span><span class="state">…</span><span class="uptime"></span></span>
+  <span class="pill" id="pill-query"><span class="dot">●</span><span class="name">Query Service</span><span class="state">…</span><span class="uptime"></span></span>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="charts" id="charts"></div>
+
+<p class="note">Polling <code>/metrics</code> every 2s via local proxy. Counters shown as per-second rates.</p>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+"use strict";
+
+const POLL_MS = 2000;
+const MAX_SAMPLES = 180; // ~6 minutes
+const samples = [];      // {t, c:{name:value}, q:{name:value}}
+let lastFetchOk = false;
+
+// ---------- data ----------
+
+function parseProm(text) {
+  const out = {};
+  for (const line of text.split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+    const sp = line.lastIndexOf(" ");
+    if (sp < 0) continue;
+    const name = line.slice(0, sp).trim();
+    const val = parseFloat(line.slice(sp + 1));
+    if (!Number.isNaN(val)) out[name] = val;
+  }
+  return out;
+}
+
+async function fetchText(url) {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(url + " -> " + res.status);
+  return res.text();
+}
+
+async function poll() {
+  let cUp = false, qUp = false;
+  let c = null, q = null;
+  try { c = parseProm(await fetchText("/proxy/collector/metrics")); cUp = true; } catch (e) {}
+  try { q = parseProm(await fetchText("/proxy/query/metrics")); qUp = true; } catch (e) {}
+
+  setPill("pill-collector", cUp, c && c["collector_uptime_seconds"]);
+  setPill("pill-query", qUp, q && q["query_service_uptime_seconds"]);
+
+  lastFetchOk = cUp || qUp;
+  if (lastFetchOk) {
+    samples.push({ t: Date.now(), c: c || {}, q: q || {} });
+    if (samples.length > MAX_SAMPLES) samples.shift();
+  }
+  render();
+}
+
+function setPill(id, up, uptime) {
+  const el = document.getElementById(id);
+  el.classList.toggle("good", up);
+  el.classList.toggle("bad", !up);
+  el.querySelector(".state").textContent = up ? "healthy" : "unreachable";
+  el.querySelector(".uptime").textContent =
+    up && uptime != null ? "· up " + fmtDuration(uptime) : "";
+}
+
+// rate series from a counter: per-second delta between consecutive samples
+function rateSeries(pick) {
+  const pts = [];
+  for (let i = 1; i < samples.length; i++) {
+    const dt = (samples[i].t - samples[i - 1].t) / 1000;
+    if (dt <= 0) continue;
+    const a = pick(samples[i - 1]), b = pick(samples[i]);
+    if (a == null || b == null) { pts.push({ t: samples[i].t, v: null }); continue; }
+    pts.push({ t: samples[i].t, v: Math.max(0, b - a) / dt });
+  }
+  return pts;
+}
+
+function gaugeSeries(pick) {
+  return samples.map(s => ({ t: s.t, v: pick(s) ?? null }));
+}
+
+// ---------- formatting ----------
+
+function fmtCompact(n) {
+  if (n == null || Number.isNaN(n)) return "—";
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (abs >= 1e4) return (n / 1e3).toFixed(1) + "K";
+  if (abs >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  if (Number.isInteger(n)) return String(n);
+  return n.toFixed(abs < 10 ? 2 : 1);
+}
+
+function fmtDuration(sec) {
+  sec = Math.floor(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if (h > 0) return h + "h " + m + "m";
+  if (m > 0) return m + "m " + (sec % 60) + "s";
+  return sec + "s";
+}
+
+function fmtTime(t) {
+  return new Date(t).toLocaleTimeString("en-US", { hour12: false });
+}
+
+// clean tick steps: 1/2/5 × 10^k
+function niceTicks(max, count) {
+  if (max <= 0) max = 1;
+  const rough = max / count;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  let step = pow;
+  for (const m of [1, 2, 5, 10]) { if (rough <= m * pow) { step = m * pow; break; } }
+  const ticks = [];
+  for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(v);
+  return ticks;
+}
+
+// ---------- KPI tiles ----------
+
+const TILES = [
+  { label: "Spans received", get: () => last()?.c["collector_spans_received_total"] },
+  { label: "Spans written", get: () => last()?.c["collector_spans_written_total"] },
+  { label: "Spans dropped", get: () => last()?.c["collector_spans_dropped_total"] },
+  { label: "Write errors", get: () => last()?.c["collector_write_errors_total"] },
+  { label: "Buffer size", get: () => last()?.c["collector_buffer_size"] },
+  { label: "Query requests", get: () => {
+      const s = last(); if (!s) return null;
+      const keys = ["query_service_get_trace_requests_total", "query_service_search_requests_total",
+                    "query_service_get_services_requests_total", "query_service_get_operations_requests_total"];
+      let sum = 0, any = false;
+      for (const k of keys) if (s.q[k] != null) { sum += s.q[k]; any = true; }
+      return any ? sum : null;
+    } },
+  { label: "Query errors", get: () => last()?.q["query_service_errors_total"] },
+];
+
+function last() { return samples.length ? samples[samples.length - 1] : null; }
+
+function renderKpis() {
+  const root = document.getElementById("kpis");
+  if (!root.childElementCount) {
+    for (const t of TILES) {
+      const el = document.createElement("div");
+      el.className = "tile";
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = t.label;
+      const value = document.createElement("div");
+      value.className = "value";
+      el.append(label, value);
+      root.append(el);
+    }
+  }
+  [...root.children].forEach((el, i) => {
+    el.querySelector(".value").textContent = fmtCompact(TILES[i].get());
+  });
+}
+
+// ---------- charts ----------
+
+const CHARTS = [
+  {
+    id: "throughput",
+    title: "Span throughput (per second)",
+    unit: "/s",
+    series: [
+      { name: "Received", color: "var(--series-1)", data: () => rateSeries(s => s.c["collector_spans_received_total"]) },
+      { name: "Written", color: "var(--series-2)", data: () => rateSeries(s => s.c["collector_spans_written_total"]) },
+      { name: "Dropped", color: "var(--series-3)", data: () => rateSeries(s => s.c["collector_spans_dropped_total"]) },
+    ],
+  },
+  {
+    id: "buffer",
+    title: "Collector buffer size",
+    unit: "",
+    area: true,
+    series: [
+      { name: "Buffer size", color: "var(--series-1)", data: () => gaugeSeries(s => s.c["collector_buffer_size"]) },
+    ],
+  },
+  {
+    id: "queries",
+    title: "Query API requests (per second)",
+    unit: "/s",
+    series: [
+      { name: "Get trace", color: "var(--series-1)", data: () => rateSeries(s => s.q["query_service_get_trace_requests_total"]) },
+      { name: "Search", color: "var(--series-2)", data: () => rateSeries(s => s.q["query_service_search_requests_total"]) },
+      { name: "Services", color: "var(--series-3)", data: () => rateSeries(s => s.q["query_service_get_services_requests_total"]) },
+      { name: "Operations", color: "var(--series-4)", data: () => rateSeries(s => s.q["query_service_get_operations_requests_total"]) },
+    ],
+  },
+];
+
+const PLOT_H = 180;
+const PAD = { top: 12, right: 88, bottom: 26, left: 46 };
+const chartState = {}; // id -> {hoverIdx}
+
+function buildChartCards() {
+  const root = document.getElementById("charts");
+  for (const cfg of CHARTS) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.id = "card-" + cfg.id;
+
+    const head = document.createElement("div");
+    head.className = "card-head";
+    const h2 = document.createElement("h2");
+    h2.textContent = cfg.title;
+    head.append(h2);
+
+    if (cfg.series.length > 1) {
+      const legend = document.createElement("div");
+      legend.className = "legend";
+      for (const s of cfg.series) {
+        const key = document.createElement("span");
+        key.className = "key";
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        swatch.style.background = s.color;
+        const name = document.createElement("span");
+        name.textContent = s.name;
+        key.append(swatch, name);
+        legend.append(key);
+      }
+      head.append(legend);
+    }
+
+    const toggle = document.createElement("button");
+    toggle.className = "toggle";
+    toggle.textContent = "Table";
+    toggle.addEventListener("click", () => {
+      const showing = card.classList.toggle("show-table");
+      toggle.textContent = showing ? "Chart" : "Table";
+      render();
+    });
+    head.append(toggle);
+    card.append(head);
+
+    const body = document.createElement("div");
+    body.className = "chart-body";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("tabindex", "0");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", cfg.title);
+    body.append(svg);
+    card.append(body);
+
+    const tableWrap = document.createElement("div");
+    tableWrap.className = "data-table";
+    card.append(tableWrap);
+
+    root.append(card);
+    chartState[cfg.id] = { hoverIdx: null };
+    attachHover(cfg, svg);
+  }
+}
+
+function render() {
+  renderKpis();
+  for (const cfg of CHARTS) {
+    const card = document.getElementById("card-" + cfg.id);
+    card.classList.toggle("stale", !lastFetchOk);
+    if (card.classList.contains("show-table")) renderTable(cfg, card);
+    else drawChart(cfg, card.querySelector("svg"));
+  }
+}
+
+function drawChart(cfg, svg) {
+  const width = svg.parentElement.clientWidth || 400;
+  const height = PLOT_H + PAD.top + PAD.bottom;
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("height", height);
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const seriesData = cfg.series.map(s => ({ ...s, pts: s.data() }));
+  const allPts = seriesData.flatMap(s => s.pts).filter(p => p.v != null);
+  const plotW = width - PAD.left - PAD.right;
+
+  const ns = "http://www.w3.org/2000/svg";
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(ns, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  };
+
+  if (allPts.length < 2) {
+    const t = mk("text", { x: width / 2, y: height / 2, "text-anchor": "middle",
+      fill: "var(--text-muted)", "font-size": "12" });
+    t.textContent = "Waiting for data…";
+    svg.append(t);
+    return;
+  }
+
+  const t0 = Math.min(...seriesData.map(s => s.pts[0]?.t ?? Infinity));
+  const t1 = Math.max(...seriesData.map(s => s.pts[s.pts.length - 1]?.t ?? -Infinity));
+  const rawMax = Math.max(...allPts.map(p => p.v));
+  const vMax = rawMax > 0 ? rawMax : 1; // all-zero data still gets a sane 0..1 scale
+  const ticks = niceTicks(vMax * 1.1, 4);
+  const yMax = ticks[ticks.length - 1];
+
+  const x = t => PAD.left + (t1 === t0 ? 0 : (t - t0) / (t1 - t0) * plotW);
+  const y = v => PAD.top + PLOT_H - (v / yMax) * PLOT_H;
+
+  // gridlines + y ticks (hairline, solid, recessive)
+  for (const tv of ticks) {
+    svg.append(mk("line", { x1: PAD.left, x2: PAD.left + plotW, y1: y(tv), y2: y(tv),
+      stroke: "var(--grid)", "stroke-width": 1 }));
+    const label = mk("text", { x: PAD.left - 8, y: y(tv) + 4, "text-anchor": "end",
+      fill: "var(--text-muted)", "font-size": "11", "font-variant-numeric": "tabular-nums" });
+    label.textContent = fmtCompact(tv);
+    svg.append(label);
+  }
+  // baseline
+  svg.append(mk("line", { x1: PAD.left, x2: PAD.left + plotW, y1: y(0), y2: y(0),
+    stroke: "var(--baseline)", "stroke-width": 1 }));
+
+  // x ticks: first, middle, last
+  const xt = [t0, (t0 + t1) / 2, t1];
+  for (const tv of xt) {
+    const label = mk("text", { x: x(tv), y: PAD.top + PLOT_H + 18, "text-anchor": "middle",
+      fill: "var(--text-muted)", "font-size": "11", "font-variant-numeric": "tabular-nums" });
+    label.textContent = fmtTime(tv);
+    svg.append(label);
+  }
+
+  // series
+  const endLabels = [];
+  for (const s of seriesData) {
+    const pts = s.pts.filter(p => p.v != null);
+    if (pts.length < 2) continue;
+    const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
+
+    if (cfg.area) {
+      const areaD = d + ` L ${x(pts[pts.length - 1].t).toFixed(1)} ${y(0)} L ${x(pts[0].t).toFixed(1)} ${y(0)} Z`;
+      svg.append(mk("path", { d: areaD, fill: s.color, "fill-opacity": "0.1", stroke: "none" }));
+    }
+    svg.append(mk("path", { d, fill: "none", stroke: s.color, "stroke-width": 2,
+      "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+    // end marker: >=8px dot with 2px surface ring
+    const lp = pts[pts.length - 1];
+    svg.append(mk("circle", { cx: x(lp.t), cy: y(lp.v), r: 6, fill: s.color,
+      stroke: "var(--surface-1)", "stroke-width": 2 }));
+    endLabels.push({ y: y(lp.v), x: x(lp.t), name: s.name, value: lp.v, color: s.color });
+  }
+
+  // direct end labels — skip labels that would collide (legend + tooltip carry those)
+  endLabels.sort((a, b) => a.y - b.y);
+  let lastY = -Infinity;
+  for (const el of endLabels) {
+    if (el.y - lastY < 14) continue;
+    lastY = el.y;
+    const label = mk("text", { x: el.x + 10, y: el.y + 4, fill: "var(--text-secondary)", "font-size": "11" });
+    label.textContent = fmtCompact(el.value) + (cfg.unit || "");
+    svg.append(label);
+  }
+
+  // hover crosshair
+  const st = chartState[cfg.id];
+  if (st.hoverIdx != null) {
+    const ref = seriesData.find(s => s.pts.length) ?? seriesData[0];
+    const idx = Math.min(st.hoverIdx, ref.pts.length - 1);
+    const hp = ref.pts[idx];
+    if (hp) {
+      svg.append(mk("line", { x1: x(hp.t), x2: x(hp.t), y1: PAD.top, y2: PAD.top + PLOT_H,
+        stroke: "var(--baseline)", "stroke-width": 1 }));
+      for (const s of seriesData) {
+        const p = s.pts[Math.min(idx, s.pts.length - 1)];
+        if (p && p.v != null) {
+          svg.append(mk("circle", { cx: x(p.t), cy: y(p.v), r: 4, fill: s.color,
+            stroke: "var(--surface-1)", "stroke-width": 2 }));
+        }
+      }
+      showTooltip(cfg, seriesData, idx, x(hp.t), svg);
+    }
+  }
+
+  svg._geom = { seriesData, x, t0, t1, plotW };
+}
+
+// ---------- hover / tooltip ----------
+
+function attachHover(cfg, svg) {
+  const st = chartState[cfg.id];
+
+  const idxFromEvent = ev => {
+    const geom = svg._geom;
+    if (!geom) return null;
+    const rect = svg.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (svg.viewBox.baseVal.width / rect.width);
+    const ref = geom.seriesData.find(s => s.pts.length);
+    if (!ref) return null;
+    let best = 0, bestD = Infinity;
+    ref.pts.forEach((p, i) => {
+      const d = Math.abs(geom.x(p.t) - px);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  };
+
+  svg.addEventListener("pointermove", ev => {
+    st.hoverIdx = idxFromEvent(ev);
+    drawChart(cfg, svg);
+  });
+  svg.addEventListener("pointerleave", () => {
+    st.hoverIdx = null;
+    hideTooltip();
+    drawChart(cfg, svg);
+  });
+  svg.addEventListener("keydown", ev => {
+    const geom = svg._geom;
+    if (!geom) return;
+    const ref = geom.seriesData.find(s => s.pts.length);
+    if (!ref) return;
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+      ev.preventDefault();
+      const n = ref.pts.length;
+      if (st.hoverIdx == null) st.hoverIdx = n - 1;
+      else st.hoverIdx = Math.max(0, Math.min(n - 1, st.hoverIdx + (ev.key === "ArrowRight" ? 1 : -1)));
+      drawChart(cfg, svg);
+    } else if (ev.key === "Escape") {
+      st.hoverIdx = null;
+      hideTooltip();
+      drawChart(cfg, svg);
+    }
+  });
+  svg.addEventListener("blur", () => {
+    st.hoverIdx = null;
+    hideTooltip();
+    drawChart(cfg, svg);
+  });
+}
+
+function showTooltip(cfg, seriesData, idx, xPos, svg) {
+  const tt = document.getElementById("tooltip");
+  while (tt.firstChild) tt.removeChild(tt.firstChild);
+
+  const ref = seriesData.find(s => s.pts.length);
+  const time = document.createElement("div");
+  time.className = "tt-time";
+  time.textContent = ref?.pts[idx] ? fmtTime(ref.pts[idx].t) : "";
+  tt.append(time);
+
+  for (const s of seriesData) {
+    const p = s.pts[Math.min(idx, s.pts.length - 1)];
+    const row = document.createElement("div");
+    row.className = "tt-row";
+    const key = document.createElement("span");
+    key.className = "tt-key";
+    key.style.background = s.color;
+    const val = document.createElement("span");
+    val.className = "tt-val";
+    val.textContent = p && p.v != null ? fmtCompact(p.v) + (cfg.unit || "") : "—";
+    const name = document.createElement("span");
+    name.className = "tt-name";
+    name.textContent = s.name;
+    row.append(key, val, name);
+    tt.append(row);
+  }
+
+  const rect = svg.getBoundingClientRect();
+  const scale = rect.width / svg.viewBox.baseVal.width;
+  tt.style.display = "block";
+  const left = rect.left + window.scrollX + xPos * scale + 12;
+  const maxLeft = window.scrollX + document.documentElement.clientWidth - tt.offsetWidth - 8;
+  tt.style.left = Math.min(left, maxLeft) + "px";
+  tt.style.top = (rect.top + window.scrollY + 8) + "px";
+}
+
+function hideTooltip() {
+  document.getElementById("tooltip").style.display = "none";
+}
+
+// ---------- table view ----------
+
+function renderTable(cfg, card) {
+  const wrap = card.querySelector(".data-table");
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+
+  const seriesData = cfg.series.map(s => ({ ...s, pts: s.data() }));
+  const ref = seriesData.find(s => s.pts.length);
+  if (!ref) {
+    const p = document.createElement("p");
+    p.textContent = "No data yet.";
+    p.style.color = "var(--text-muted)";
+    wrap.append(p);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  const thTime = document.createElement("th");
+  thTime.textContent = "Time";
+  hr.append(thTime);
+  for (const s of seriesData) {
+    const th = document.createElement("th");
+    th.textContent = s.name + (cfg.unit ? " (" + cfg.unit.replace("/", "per ") + ")" : "");
+    hr.append(th);
+  }
+  thead.append(hr);
+  table.append(thead);
+
+  const tbody = document.createElement("tbody");
+  const start = Math.max(0, ref.pts.length - 30);
+  for (let i = ref.pts.length - 1; i >= start; i--) {
+    const tr = document.createElement("tr");
+    const tdTime = document.createElement("td");
+    tdTime.textContent = fmtTime(ref.pts[i].t);
+    tr.append(tdTime);
+    for (const s of seriesData) {
+      const td = document.createElement("td");
+      const p = s.pts[i];
+      td.textContent = p && p.v != null ? fmtCompact(p.v) : "—";
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  wrap.append(table);
+}
+
+// ---------- boot ----------
+
+buildChartCards();
+render();
+poll();
+setInterval(poll, POLL_MS);
+window.addEventListener("resize", render);
+</script>
+</body>
+</html>
