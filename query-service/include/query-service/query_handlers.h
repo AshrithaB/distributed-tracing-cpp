@@ -4,6 +4,7 @@
 #include "trace_builder.h"
 #include "json_serializer.h"
 #include "config.h"
+#include "metrics.h"
 #include <httplib.h>
 #include <memory>
 #include <string>
@@ -15,7 +16,8 @@ namespace query_service {
 class QueryHandlers {
 public:
     QueryHandlers(std::shared_ptr<CassandraReader> reader,
-                 const QueryServiceConfig& config);
+                 const QueryServiceConfig& config,
+                 std::shared_ptr<QueryMetrics> metrics = nullptr);
 
     // Register all handlers with the HTTP server
     void RegisterHandlers(httplib::Server& server);
@@ -23,6 +25,7 @@ public:
 private:
     std::shared_ptr<CassandraReader> reader_;
     QueryServiceConfig config_;
+    std::shared_ptr<QueryMetrics> metrics_;
     TraceBuilder trace_builder_;
 
     // Handler methods

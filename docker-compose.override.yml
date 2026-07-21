@@ -1,0 +1,10 @@
+# Local override: host port 9090 is taken by another project's Prometheus
+# (cloudely-prometheus-dev), so expose the collector's metrics/health HTTP
+# server on host port 9091 instead. Container port stays 9090.
+services:
+  collector:
+    ports: !override
+      - "14250:14250"
+      - "9091:9090"
+    environment:
+      - CASSANDRA_HOSTS=cassandra

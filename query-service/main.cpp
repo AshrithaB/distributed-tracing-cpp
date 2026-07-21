@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     auto metrics = std::make_shared<QueryMetrics>();
 
     // Create query handlers
-    QueryHandlers handlers(reader, config);
+    QueryHandlers handlers(reader, config, metrics);
 
     // Create HTTP server
     httplib::Server http_server;

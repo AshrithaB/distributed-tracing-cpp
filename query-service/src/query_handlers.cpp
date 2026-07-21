@@ -8,8 +8,9 @@ namespace tracing {
 namespace query_service {
 
 QueryHandlers::QueryHandlers(std::shared_ptr<CassandraReader> reader,
-                            const QueryServiceConfig& config)
-    : reader_(reader), config_(config) {
+                            const QueryServiceConfig& config,
+                            std::shared_ptr<QueryMetrics> metrics)
+    : reader_(reader), config_(config), metrics_(metrics) {
 }
 
 void QueryHandlers::RegisterHandlers(httplib::Server& server) {
@@ -42,11 +43,14 @@ void QueryHandlers::RegisterHandlers(httplib::Server& server) {
 }
 
 void QueryHandlers::HandleGetTrace(const httplib::Request& req, httplib::Response& res) {
+    if (metrics_) metrics_->IncrementGetTraceRequests();
+
     // Extract trace_id from matches
     std::string trace_id_hex = req.matches[1];
 
     // Validate format
     if (!IsValidHex(trace_id_hex) || trace_id_hex.length() != 32) {
+        if (metrics_) metrics_->IncrementErrors();
         auto error_json = JsonSerializer::SerializeError("Invalid trace_id format", 400);
         res.status = 400;
         res.set_content(error_json.dump(), "application/json");
@@ -60,6 +64,7 @@ void QueryHandlers::HandleGetTrace(const httplib::Request& req, httplib::Respons
     auto spans = reader_->GetTraceById(trace_id_bytes);
 
     if (spans.empty()) {
+        if (metrics_) metrics_->IncrementErrors();
         auto error_json = JsonSerializer::SerializeError("Trace not found", 404);
         res.status = 404;
         res.set_content(error_json.dump(), "application/json");
@@ -74,9 +79,12 @@ void QueryHandlers::HandleGetTrace(const httplib::Request& req, httplib::Respons
 
     res.status = 200;
     res.set_content(json.dump(), "application/json");
+    if (metrics_) metrics_->IncrementSuccessfulQueries();
 }
 
 void QueryHandlers::HandleSearchTraces(const httplib::Request& req, httplib::Response& res) {
+    if (metrics_) metrics_->IncrementSearchRequests();
+
     // Get query parameters
     std::string service_name = req.get_param_value("service");
     std::string operation_name = req.get_param_value("operation");
@@ -86,6 +94,7 @@ void QueryHandlers::HandleSearchTraces(const httplib::Request& req, httplib::Res
 
     // Validate required parameters
     if (service_name.empty()) {
+        if (metrics_) metrics_->IncrementErrors();
         auto error_json = JsonSerializer::SerializeError("Missing required parameter: service", 400);
         res.status = 400;
         res.set_content(error_json.dump(), "application/json");
@@ -132,9 +141,12 @@ void QueryHandlers::HandleSearchTraces(const httplib::Request& req, httplib::Res
 
     res.status = 200;
     res.set_content(json.dump(), "application/json");
+    if (metrics_) metrics_->IncrementSuccessfulQueries();
 }
 
 void QueryHandlers::HandleGetServices(const httplib::Request& req, httplib::Response& res) {
+    if (metrics_) metrics_->IncrementGetServicesRequests();
+
     // Query Cassandra
     auto services = reader_->GetServices();
 
@@ -143,13 +155,17 @@ void QueryHandlers::HandleGetServices(const httplib::Request& req, httplib::Resp
 
     res.status = 200;
     res.set_content(json.dump(), "application/json");
+    if (metrics_) metrics_->IncrementSuccessfulQueries();
 }
 
 void QueryHandlers::HandleGetOperations(const httplib::Request& req, httplib::Response& res) {
+    if (metrics_) metrics_->IncrementGetOperationsRequests();
+
     // Get query parameter
     std::string service_name = req.get_param_value("service");
 
     if (service_name.empty()) {
+        if (metrics_) metrics_->IncrementErrors();
         auto error_json = JsonSerializer::SerializeError("Missing required parameter: service", 400);
         res.status = 400;
         res.set_content(error_json.dump(), "application/json");
@@ -164,6 +180,7 @@ void QueryHandlers::HandleGetOperations(const httplib::Request& req, httplib::Re
 
     res.status = 200;
     res.set_content(json.dump(), "application/json");
+    if (metrics_) metrics_->IncrementSuccessfulQueries();
 }
 
 void QueryHandlers::HandleHealth(const httplib::Request& req, httplib::Response& res) {
